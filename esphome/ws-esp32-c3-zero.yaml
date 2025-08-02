@@ -1,0 +1,48 @@
+# ===================================================================
+# Custom Board Definition for Waveshare ESP32-C3-Zero
+# Source: https://www.espboards.dev/esp32/esp32-c3-zero/#mappings
+#
+# NOTE: A built-in board definition for "waveshare_esp32_c3_zero" does not
+# exist in ESPHome's stable or development branches. Therefore, using this
+# custom board definition is the required method to ensure correct
+# pin mappings and configuration for this specific board.
+# ===================================================================
+
+# -------------------------------------------------------------------
+# --- Main configuration.   ---
+# -------------------------------------------------------------------
+
+esphome:
+  name: ${name}
+  friendly_name: ESP32-C3-Zero
+  comment: "Configuration for a ${board_model}"
+  # name_add_mac_suffix: true
+  # external_components:
+  #   - source:
+  #       type: local
+  #       path: ./components/adafruit_aht10
+
+  # project:
+  #   name: "DracoArgenteus.ws-esp32-sensor"
+  #   version: "${version}"
+
+esp32:
+  board: esp32-c3-devkitm-1  
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: !secret ap_ssid
+    password: !secret ap_password
+
+captive_portal:
+
+packages:
+  core: !include core.yaml

@@ -1,0 +1,200 @@
+# -------------------------------------------------------------------
+# --- Define substitutions. These are custom aliases ---
+# -------------------------------------------------------------------
+substitutions:
+  # Board Identification
+  name: "ws-esp32-c3-zero"
+  board_model: "Waveshare ESP32-C3-Zero"
+  version: "0.1"
+
+  # On-board Features (as per espboards.dev)
+  led_pin: "GPIO10"      # Safe for general I/O. Connected to the onboard RGB LED.
+  button_pin: "GPIO9"    # BOOT button. CAUTION: Strapping pin. Must not be pulled LOW during boot.
+
+  # GPIO Pins mapped to Physical Pin Numbers
+  # Left Side (top to bottom)
+  p4_gpio4: "GPIO4"      # CAUTION: ADC2 pin. Unreliable for analog reads when WiFi is active.
+  p5_gpio5: "GPIO5"      # OK for general use.
+  p6_gpio6: "GPIO6"      # OK for general use.
+  p7_gpio3: "GPIO3"      # Safe for general I/O. As ADC2, unreliable for analog reads when WiFi is active.
+  p8_gpio2: "GPIO2"      # CAUTION: Strapping pin (must not be HIGH at boot). As ADC2, unreliable when WiFi is active.
+  p9_gpio1: "GPIO1"      # Safe for general I/O. As ADC2, unreliable for analog reads when WiFi is active.
+  p10_gpio0: "GPIO0"     # Safe for general I/O. As ADC2, unreliable for analog reads when WiFi is active.
+
+  # Right Side (top to bottom)
+  p17_gpio21: "GPIO21"   # CAUTION: Used for UART0 TX (logging). Avoid if you need serial logs.
+  p16_gpio20: "GPIO20"   # CAUTION: Used for UART0 RX (logging). Avoid if you need serial logs.
+  p15_gpio19: "GPIO19"   # CAUTION: Used for USB JTAG. Avoid if you need USB debugging.
+  p14_gpio18: "GPIO18"   # CAUTION: Used for USB JTAG. Avoid if you need USB debugging.
+  p13_gpio9: "GPIO9"     # CAUTION: Strapping pin (BOOT). Must not be pulled LOW during boot.
+  p12_gpio8: "GPIO8"     # CAUTION: Strapping pin. Must not be pulled LOW during boot.
+  p11_gpio10: "GPIO10"   # Safe for general I/O. Connected to the onboard RGB LED.
+
+  # Peripheral Aliases (based on common usage)
+  # I2C
+  # default
+  # i2c_sda_pin: "GPIO8"   # CAUTION: Strapping pin. Must not be pulled LOW during boot.
+  # i2c_scl_pin: "GPIO9"   # CAUTION: Strapping pin (BOOT). Must not be pulled LOW during boot.
+  # CORRECTED: I2C moved to safe, non-strapping pins.
+  i2c_sda_pin: "GPIO1"
+  i2c_scl_pin: "GPIO0"
+
+  # SPI
+  spi_mosi_pin: "GPIO7"  # OK for general use.
+  spi_miso_pin: "GPIO2"  # CAUTION: Strapping pin (must not be HIGH at boot). As ADC2, unreliable when WiFi is active.
+  spi_sclk_pin: "GPIO6"  # OK for general use.
+
+  # --- Quick Reference: Safe Pins for General Use ---
+  # According to espboards.dev, the following pins are designated as
+  # "the safest and most flexible" as they have no special hardware
+  # connections or boot requirements:
+  # - GPIO0, GPIO1, GPIO3, GPIO10
+  #
+  # The following pins are also generally safe for I/O but are not
+  # in the top-tier list above:
+  # - GPIO5, GPIO6, GPIO7
+
+  #--------------------------------------------------#
+
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+# I2C bus configuration for sensors
+# The AHT10 sensor communicates over I2C.
+# NOTE: The default SDA/SCAL pins are strapping pins. Ensure external pull-up resistors
+# (if used) do not interfere with the boot process.
+i2c:
+  sda: ${i2c_sda_pin}
+  scl: ${i2c_scl_pin}
+  scan: true
+  id: bus_a
+
+# external_components:
+#   # - source: my_components
+#   - source:
+#       type: local
+#       path: my_components
+#     components: [ aht10 ]
+
+sensor:
+  - platform: internal_temperature
+    name: "Internal Temperature"
+    id: sys_esp_temperature
+    update_interval: 60s
+
+  # NB: requires 'time'
+  # - platform: uptime
+  #   type: seconds
+  #   name: Uptime
+  #   id: sys_uptime
+
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    id: wifi_signal_dbmW
+    unit_of_measurement: "dbmW"
+    update_interval: 60s
+    entity_category: "diagnostic"
+
+  # - platform: copy # Reports the WiFi signal strength in %
+  #   source_id: wifi_signal_dbmW
+  #   name: "WiFi Signal Percent"
+  #   filters:
+  #     - lambda: return min(max(2 * (x + 100.0), 0.0), 100.0);
+  #   unit_of_measurement: "%"
+  #   entity_category: "diagnostic"
+  #   device_class: ""
+  
+  # AHT21 sensor on same board as ENS160 sensor
+  - platform: aht10
+    variant: AHT20
+    id: aht_20
+    temperature:
+      name: "AHT21 Temperature"
+      id: aht21_temperature
+      # filters:
+      #   - lambda: return x - id(aht_temperature_offset).state;
+    humidity:
+      name: "AHT21 Relative Humidity"
+      id: aht21_humidity
+      # filters:
+      #   - lambda: return x - id(aht_humidity_offset).state;
+    update_interval: 60s
+  
+  - platform: absolute_humidity
+    name: Absolute Humidity
+    temperature: bme280_temperature
+    humidity: bme280_humidity
+
+  - platform: ens160_i2c
+    eco2:
+      id: ens160_eco2
+      name: "ENS160 eCO2"
+    tvoc:
+      id: ens160_tvoc
+      name: "ENS160 Total Volatile Organic Compounds"
+    aqi:
+      id: ens160_aqi
+      name: "ENS160 Air Quality Index"
+    address: 0x53
+    compensation:
+      # temperature: aht_temperature
+      # humidity: aht_humidity
+      temperature: bme280_temperature
+      humidity: bme280_humidity
+    
+  - platform: bme280_i2c
+    temperature:
+      id: bme280_temperature
+      name: "BME280 Temperature"
+      oversampling: 16x
+    pressure:
+      id: bme280_pressure
+      name: "BME280 Pressure"
+      oversampling: 16x
+    humidity:
+      id: bme280_humidity
+      name: "BME280 Relative Humidity"
+      oversampling: 16x
+    iir_filter: 4x
+    # https://cdn-shop.adafruit.com/datasheets/BST-BME280_DS001-10.pdf
+    # Connecting SDO to GND -> 0x76
+    # If SDO pin is left floating,
+    # the I2C address will be undefined
+    address: 0x76
+
+text_sensor:
+  - platform: version
+    id: esphome_version
+    name: "ESPHome Version"
+
+  - platform: template
+    id: ens160_aqi_rating
+    name: "ENS160 Air Quality Rating"
+    # AQI Reference
+    # https://wiki.dfrobot.com/SKU_SEN0537_ENS160_Air_Quality_Sensor_I2C
+    lambda: |-
+      switch ( (int) (id(ens160_aqi).state) ) {
+        case 1: return {"Excellent"};
+        case 2: return {"Good"};
+        case 3: return {"Moderate"};
+        case 4: return {"Bad"};
+        case 5: return {"Extremely Bad"};
+        default: return {"Not Available"};
+      }
+
+button:
+  # remote restart
+  - platform: restart
+    name: "Restart"
+  # remote restart into safe mode
+  - platform: safe_mode
+    name: "Restart (Safe Mode)"
+
+  # Puts the node into deep sleep mode
+  # with no wakeup source selected!
+  - platform: shutdown
+    name: "Shutdown"

@@ -1,0 +1,15 @@
+# Gitignore settings for ESPHome devices repo
+.esphome/
+secrets.yaml
+../secrets.yaml
+../.esphome/
+*.bin
+
+# default
+.DS_Store
+Thumbs.db
+venv/
+.venv/
+.vscode/
+.mypy_cache/
+__pycache__
